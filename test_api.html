@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prueba API - Sistema de Turnos</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+        .result { background: #f5f5f5; padding: 10px; margin: 10px 0; border-radius: 3px; font-size: 12px; }
+        .success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .error { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        input, select { padding: 8px; margin: 5px; border: 1px solid #ddd; border-radius: 3px; }
+        .form-group { margin: 10px 0; }
+        .form-group label { display: inline-block; width: 150px; }
+        .status { 
+            padding: 5px 10px; 
+            border-radius: 15px; 
+            font-size: 12px; 
+            font-weight: bold; 
+            text-align: center; 
+            display: inline-block; 
+            min-width: 100px;
+        }
+        .status.online { background: #d4edda; color: #155724; }
+        .status.offline { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>Prueba API - Sistema de Turnos Bancarios</h1>
+    
+    <div class="test-section">
+        <h2>🔗 Estado del Servidor</h2>
+        <button onclick="checkServerStatus()">Verificar Estado</button>
+        <div id="server-status" class="status offline">OFFLINE</div>
+        <div id="server-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>🏢 Obtener Sucursales</h2>
+        <button onclick="testBranches()">Cargar Sucursales</button>
+        <div id="branches-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>🛎️ Obtener Servicios</h2>
+        <button onclick="testServices()">Cargar Servicios</button>
+        <div id="services-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>📋 Crear Nueva Cita</h2>
+        <div class="form-group">
+            <label>Cédula:</label>
+            <input type="text" id="cedula" value="8-123-456" />
+        </div>
+        <div class="form-group">
+            <label>Nombre:</label>
+            <input type="text" id="name" value="Juan Pérez" />
+        </div>
+        <div class="form-group">
+            <label>Teléfono:</label>
+            <input type="text" id="phone" value="6123-4567" />
+        </div>
+        <div class="form-group">
+            <label>Email:</label>
+            <input type="email" id="email" value="juan.perez@email.com" />
+        </div>
+        <div class="form-group">
+            <label>Servicio:</label>
+            <select id="service_id">
+                <option value="">Seleccionar...</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Sucursal:</label>
+            <select id="branch_id">
+                <option value="">Seleccionar...</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Fecha:</label>
+            <input type="date" id="appointment_date" />
+        </div>
+        <div class="form-group">
+            <label>Hora:</label>
+            <input type="time" id="appointment_time" value="10:30" />
+        </div>
+        <div class="form-group">
+            <label>Cliente Nuevo:</label>
+            <input type="checkbox" id="is_new_customer" />
+        </div>
+        <button onclick="createAppointment()">Crear Cita</button>
+        <div id="appointment-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>🔍 Buscar por Código de Turno</h2>
+        <div class="form-group">
+            <label>Código de Turno:</label>
+            <input type="text" id="turn_code" placeholder="Ej: C01, A15" />
+            <button onclick="findByTurnCode()">Buscar</button>
+        </div>
+        <div id="turn-search-result" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/v1';
+
+        // Configurar fecha por defecto (mañana)
+        document.addEventListener('DOMContentLoaded', function() {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            document.getElementById('appointment_date').value = tomorrow.toISOString().split('T')[0];
+            
+            checkServerStatus();
+        });
+
+        async function makeRequest(url, options = {}) {
+            try {
+                const response = await fetch(url, {
+                    method: options.method || 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${data.message || 'Error desconocido'}`);
+                }
+                
+                return data;
+            } catch (error) {
+                return { error: error.message, success: false };
+            }
+        }
+
+        async function checkServerStatus() {
+            const result = await makeRequest(`${API_BASE}/services`);
+            const statusEl = document.getElementById('server-status');
+            const resultEl = document.getElementById('server-result');
+            
+            if (result.success) {
+                statusEl.className = 'status online';
+                statusEl.textContent = 'ONLINE';
+                resultEl.innerHTML = '<div class="success">✅ Servidor conectado correctamente</div>';
+            } else {
+                statusEl.className = 'status offline';
+                statusEl.textContent = 'OFFLINE';
+                resultEl.innerHTML = `<div class="error">❌ Error: ${result.error}</div>`;
+            }
+        }
+
+        async function testBranches() {
+            const result = await makeRequest(`${API_BASE}/branches`);
+            const el = document.getElementById('branches-result');
+            
+            if (result.success) {
+                // Poblar select de sucursales
+                const select = document.getElementById('branch_id');
+                select.innerHTML = '<option value="">Seleccionar...</option>';
+                result.data.forEach(branch => {
+                    select.innerHTML += `<option value="${branch.id}">${branch.name}</option>`;
+                });
+                
+                el.innerHTML = `<div class="success">✅ ${result.data.length} sucursales cargadas</div><pre>${JSON.stringify(result.data, null, 2)}</pre>`;
+            } else {
+                el.innerHTML = `<div class="error">❌ Error: ${result.error}</div>`;
+            }
+        }
+
+        async function testServices() {
+            const result = await makeRequest(`${API_BASE}/services`);
+            const el = document.getElementById('services-result');
+            
+            if (result.success) {
+                // Poblar select de servicios
+                const select = document.getElementById('service_id');
+                select.innerHTML = '<option value="">Seleccionar...</option>';
+                result.data.forEach(service => {
+                    select.innerHTML += `<option value="${service.id}">${service.name} (${service.code})</option>`;
+                });
+                
+                el.innerHTML = `<div class="success">✅ ${result.data.length} servicios cargados</div><pre>${JSON.stringify(result.data, null, 2)}</pre>`;
+            } else {
+                el.innerHTML = `<div class="error">❌ Error: ${result.error}</div>`;
+            }
+        }
+
+        async function createAppointment() {
+            const appointmentData = {
+                cedula: document.getElementById('cedula').value,
+                name: document.getElementById('name').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                service_id: parseInt(document.getElementById('service_id').value),
+                branch_id: parseInt(document.getElementById('branch_id').value),
+                appointment_date: document.getElementById('appointment_date').value,
+                appointment_time: document.getElementById('appointment_time').value,
+                is_new_customer: document.getElementById('is_new_customer').checked
+            };
+
+            const result = await makeRequest(`${API_BASE}/appointments`, {
+                method: 'POST',
+                body: JSON.stringify(appointmentData)
+            });
+
+            const el = document.getElementById('appointment-result');
+            
+            if (result.success) {
+                document.getElementById('turn_code').value = result.turn_code;
+                el.innerHTML = `
+                    <div class="success">
+                        ✅ Cita creada exitosamente<br>
+                        <strong>Código de Turno: ${result.turn_code}</strong>
+                    </div>
+                    <pre>${JSON.stringify(result.data, null, 2)}</pre>
+                `;
+            } else {
+                el.innerHTML = `<div class="error">❌ Error: ${result.error}</div>`;
+            }
+        }
+
+        async function findByTurnCode() {
+            const turnCode = document.getElementById('turn_code').value;
+            if (!turnCode) {
+                alert('Por favor ingrese un código de turno');
+                return;
+            }
+
+            const result = await makeRequest(`${API_BASE}/appointments/turn/${turnCode}`);
+            const el = document.getElementById('turn-search-result');
+            
+            if (result.success) {
+                el.innerHTML = `
+                    <div class="success">✅ Turno encontrado</div>
+                    <pre>${JSON.stringify(result.data, null, 2)}</pre>
+                `;
+            } else {
+                el.innerHTML = `<div class="error">❌ Error: ${result.error}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

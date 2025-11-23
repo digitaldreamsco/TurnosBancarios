@@ -1,0 +1,11 @@
+{
+  "cedula": "8-123-456",
+  "name": "Juan Pérez",
+  "phone": "6123-4567",
+  "email": "juan.perez@email.com",
+  "service_id": 1,
+  "branch_id": 1,
+  "appointment_date": "2025-08-22",
+  "appointment_time": "10:30",
+  "is_new_customer": false
+}
